@@ -1,0 +1,5 @@
+node_modules/
+clients/*
+!clients/_template/
+.env*
+.DS_Store

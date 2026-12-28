@@ -1,0 +1,49 @@
+<!-- Open sentence: words ink in one by one, then small pictures open between them.
+     Each line is measured open, shifted shut, and released. Transform, opacity and clip-path only, so nothing reflows.
+     Needs motion-switch.js and motion-gsap.html on the page. In calm mode the sentence simply sits open. -->
+<style>
+  .os { text-align: center; font-size: clamp(2.25rem, 6vw, 6rem); line-height: 1.1; max-width: 15em; margin-inline: auto; }
+  .os .w, .os .win { display: inline-block; }
+  .os .win { width: 1.75em; height: .78em; vertical-align: -.06em; overflow: hidden; border-radius: .1em; }
+  .os .win img { width: 100%; height: 100%; object-fit: cover; display: block; }
+</style>
+
+<p class="os">Words before <span class="win" aria-hidden="true"><img src="a.webp" alt=""></span> and words after <span class="win" aria-hidden="true"><img src="b.webp" alt=""></span> it.</p>
+
+<script>
+document.addEventListener('motion:ready', () => document.querySelectorAll('.os').forEach((el) => {
+  // wrap each word once; windows stay as they are
+  [...el.childNodes].filter((n) => n.nodeType === 3).forEach((n) => {
+    const f = document.createDocumentFragment();
+    n.textContent.split(/(\s+)/).forEach((t) => { if (!t) return; if (/^\s+$/.test(t)) return f.append(' '); const s = document.createElement('span'); s.className = 'w'; s.textContent = t; f.append(s); });
+    n.replaceWith(f);
+  });
+  const kids = [...el.children], pics = kids.map((k) => k.querySelector('img')).filter(Boolean);
+
+  const build = () => {
+    gsap.set([...kids, ...pics], { clearProps: 'all' });
+    const em = parseFloat(getComputedStyle(el).fontSize), gap = em * 0.22, lines = [];
+    kids.forEach((k) => { const c = k.offsetTop + k.offsetHeight / 2; let l = lines.find((x) => Math.abs(x.c - c) < em / 2); if (!l) lines.push((l = { c, k: [] })); l.k.push(k); });
+    return lines.map((l) => {
+      const total = l.k.filter((k) => k.matches('.win')).reduce((s, k) => s + k.offsetWidth + gap, 0);
+      let before = 0;                                          // window width already passed on this line
+      const tl = gsap.timeline({ scrollTrigger: { trigger: l.k[0], start: 'top 90%', end: 'top 45%', scrub: 0.6 } });
+      l.k.forEach((k, i) => {
+        const shut = total / 2 - before;                       // shift for centered text; for left-aligned text use -before
+        if (k.matches('.win')) {
+          const w = k.offsetWidth;
+          tl.fromTo(k, { x: shut - w / 2, clipPath: 'inset(0% 50% 0% 50%)' }, { x: 0, clipPath: 'inset(0% 0% 0% 0%)', duration: 1, ease: 'power2.inOut' }, 0.55);
+          tl.fromTo(k.firstElementChild, { scale: 1.7 }, { scale: 1, duration: 1, ease: 'power2.out' }, 0.55);
+          before += w + gap;
+        } else {
+          tl.fromTo(k, { opacity: 0.3, yPercent: 30 }, { opacity: 1, yPercent: 0, duration: 0.5, ease: 'power2.out' }, i * 0.1);
+          if (total) tl.fromTo(k, { x: shut }, { x: 0, duration: 1, ease: 'power2.inOut' }, 0.55);
+        }
+      });
+      return tl;
+    });
+  };
+  let tls = build(), w = innerWidth;
+  addEventListener('resize', () => { if (innerWidth === w) return; w = innerWidth; tls.forEach((t) => { t.scrollTrigger.kill(); t.kill(); }); tls = build(); });
+}));
+</script>

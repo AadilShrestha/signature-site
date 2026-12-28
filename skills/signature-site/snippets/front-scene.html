@@ -1,0 +1,227 @@
+<!doctype html>
+<!-- Front scene with several stages, a camera path and its own framing for phones. A worked example.
+     Open it with the kit:  node kit/serve.mjs skills/signature-site/snippets 4810
+     then  http://127.0.0.1:4810/front-scene.html?motion=full
+
+     The example is a tea shop: the shutter goes up, you walk to the shelf, one jar comes down, your bag is packed.
+     It shows how such a scene is put together. It is not for use on a site: derive your own from the business,
+     then replace the things, the stages, the camera, the words and the look. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="motion-switch.js"></script>
+<link rel="icon" href="data:,">
+<title>Front scene example</title>
+<meta name="description" content="A working example of a scene seen from the front.">
+<style>
+  * { box-sizing: border-box; margin: 0; } [hidden] { display: none !important; }
+  html { font: 400 1.0625rem/1.5 system-ui, sans-serif; color: #2b2036; background: #f2c9a1; }
+
+  /* ---- what every drawn scene needs ---- */
+  .moment__stage { position: relative; height: 100svh; min-height: 32rem; overflow: clip; }
+  html.full .moment:not(.is-still) { height: 520svh; }                       /* the stage, plus 4.2 screens for four stages */
+  html.full .moment:not(.is-still) .moment__stage { position: sticky; top: 0; }
+
+  /* the canvas lies under its still picture. Taking the picture away costs nothing; fading a canvas in causes a stutter */
+  .moment canvas, .moment__still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .moment canvas { display: none; }
+  html.full .moment:not(.is-still) canvas { display: block; }
+  .moment.is-live .moment__still { visibility: hidden; }
+  .moment__still--first { display: none; }                                    /* the first frame, while the scene loads */
+  html.full .moment:not(.is-still) .moment__still--first { display: block; }
+  html.full .moment:not(.is-still) .moment__still--last { display: none; }
+  .moment__still--last { left: 44%; width: 56%; }                             /* the finished scene, for the still version: beside the words, */
+  @media (max-width: 44rem), (max-aspect-ratio: 1/1) {                        /* or below them, never behind them */
+    .moment__still--last { left: 0; width: 100%; top: 44%; height: 56%; }
+  }
+
+  /* this layer lies over the scene, so it must not catch presses */
+  .moment__words { position: absolute; inset: 0; pointer-events: none; }
+  .moment__words a, .moment__words button { pointer-events: auto; }
+  .is-live [data-from] { opacity: 0; visibility: hidden; transition: opacity 250ms, visibility 250ms; will-change: opacity; }
+  .is-live [data-from].on { opacity: 1; visibility: visible; }
+
+  /* ---- the look of this example ---- */
+  .hero { position: absolute; left: clamp(1.25rem, 5vw, 5rem); top: 50%; translate: 0 -50%; width: min(25rem, 34vw); }
+  h1 { font-size: clamp(2.2rem, 4.4vw, 4.2rem); line-height: 1.05; letter-spacing: -.02em; }
+  .hero p { margin-block: 1rem 1.5rem; max-width: 24em; }
+  .btn { display: inline-block; padding: .85rem 1.3rem; background: #2b2036; color: #fff; text-decoration: none; }
+  .btn:focus-visible { outline: 3px solid #2b2036; outline-offset: 3px; }
+  /* words over a scene stand on their own ground, so they can be read whatever passes behind them */
+  .note { position: absolute; left: clamp(1.25rem, 5vw, 5rem); bottom: 2rem; max-width: 19rem; padding: .9rem 1.1rem; background: #fffaf2; }
+  .note { display: none; } .is-live .note { display: block; }                 /* captions belong to the moving scene, not to the finished screen */
+  .after { padding: 5rem clamp(1.25rem, 5vw, 5rem); min-height: 220vh; }
+  @media (max-width: 44rem), (max-aspect-ratio: 1/1) {
+    .hero { top: 1.5rem; translate: none; width: auto; right: 1.25rem; }
+  }
+  /* a phone on its side: the headline and the button have to fit */
+  @media (max-height: 460px) { .moment__stage { min-height: 21rem; } h1 { font-size: 2rem; } }
+</style>
+</head>
+<body>
+<main>
+<section class="moment">
+  <div class="moment__stage">
+    <canvas aria-hidden="true"></canvas>
+    <!-- Made with kit/still.mjs. "last" has its own framing: see ?shot=last near the end of the script -->
+    <picture><source media="(max-aspect-ratio: 1/1)" srcset="stills/front-first-phone.webp"><img class="moment__still moment__still--first" src="stills/front-first.webp" width="1800" height="1125" alt="" loading="lazy"></picture>
+    <picture><source media="(max-aspect-ratio: 1/1)" srcset="stills/front-last-phone.webp"><img class="moment__still moment__still--last" src="stills/front-last.webp" width="1008" height="1125" alt="" loading="lazy"></picture>
+    <div class="moment__words">
+      <div class="hero" data-from="0" data-to="0.1">
+        <h1>Headline that says what they get</h1>
+        <p>One sentence. It leaves before the camera moves, so nothing crosses it.</p>
+        <a class="btn" href="#after">Main action</a>
+      </div>
+      <p class="note" data-from="0.32" data-to="0.48">What they see on the shelf.</p>
+      <p class="note" data-from="0.54" data-to="0.7">What happens to it.</p>
+      <p class="note" data-from="0.86">And what they carry home.</p>
+    </div>
+  </div>
+</section>
+<section class="after" id="after"><h2>The calm page starts here</h2></section>
+</main>
+
+<script src="front-scene.js"></script>
+<script src="stages.js"></script>
+<script src="scroll-scene.js"></script>
+<script>
+(() => {
+  const { group, turned } = FrontScene;
+  const { mix } = Stages;
+  const INK = '#2b2036', WALL = '#5e2f4d', WOOD = '#8a5a3a', PALE = '#d9a86c', CREAM = '#fff3dc';
+
+  /* ---------- 1. the shapes that a box, cylinder, ball and cone can't do ---------- */
+  const shapes = {
+    jar: turned([[0, -0.5], [0.46, -0.5], [0.5, -0.45], [0.5, 0.28], [0.42, 0.42], [0.36, 0.44], [0.36, 0.5], [0, 0.5]]),
+  };
+
+  /* ---------- 2. what is printed on things. You draw on something 1000 wide ---------- */
+  const FONT = 'system-ui, sans-serif';
+  const words = (text, sizePx, color, back) => (ctx, w, h) => {
+    if (back) { ctx.fillStyle = back; ctx.fillRect(0, 0, w, h); }
+    ctx.fillStyle = color; ctx.font = `800 ${sizePx}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, w / 2, h / 2);
+  };
+  const TEAS = [['Mint', '#6fa06a'], ['Smoke', '#7a6a62'], ['Rose', '#d9778a'], ['Lemon', '#e8bf4a']];
+  const prints = {
+    sign: { w: 330, h: 42, draw: words('YOUR SHOP SIGN', 88, CREAM) },
+    bag: { w: 24, h: 36, draw: (ctx, w, h) => {
+      ctx.fillStyle = INK; ctx.fillRect(110, h * 0.3, w - 220, h * 0.34);
+      words('Rose', 230, CREAM)(ctx, w, h * 0.94);
+    } },
+  };
+  TEAS.forEach(([name]) => { prints[name] = { w: 28, h: 10, draw: words(name, 160, INK, CREAM) }; });
+
+  /* ---------- 3. the things. One group for everything that moves on its own ---------- */
+  const shop = group([
+    // the front: two posts, the board with the sign, the step
+    { x: -172, y: 0, z: 0, w: 26, d: 26, h: 215, color: WALL, material: 'paint' },
+    { x: 172, y: 0, z: 0, w: 26, d: 26, h: 215, color: WALL, material: 'paint' },
+    { x: 0, y: 4, z: 212, w: 382, d: 34, h: 52, color: WALL, round: 2 },
+    { x: 0, y: 22, z: 217, w: 330, d: 2, h: 42, color: INK, print: 'sign' },
+    { x: 0, y: 2, z: 264, w: 400, d: 44, h: 7, color: PALE },
+    { x: 0, y: 14, z: 0, w: 370, d: 60, h: 6, color: '#b9a99a', material: 'stone' },
+    // the room behind it
+    { x: 0, y: -170, z: 0, w: 360, d: 6, h: 260, color: '#e9b44c', pattern: 'stripes', color2: '#e3a93c', scale: 24 },
+    { x: -178, y: -85, z: 0, w: 6, d: 170, h: 260, color: '#d99f3a' },
+    { x: 178, y: -85, z: 0, w: 6, d: 170, h: 260, color: '#d99f3a' },
+    { x: 0, y: -85, z: 2, w: 356, d: 170, h: 4, color: '#a9764a', pattern: 'boards', scale: 14, round: 0.2 },
+    // the counter
+    { x: 40, y: -42, z: 6, w: 220, d: 40, h: 76, color: '#3f5f5a', material: 'paint' },
+    { x: 40, y: -40, z: 82, w: 232, d: 48, h: 5, color: PALE, material: 'wood' },
+    // a lamp
+    { x: -105, y: -60, z: 176, w: 1, d: 1, h: 60, color: INK },
+    { shape: 'cone', x: -105, y: -60, z: 160, w: 36, d: 36, h: 20, color: '#c8553d', shine: 0.5 },
+    { shape: 'ball', x: -105, y: -60, z: 154, w: 11, d: 11, h: 11, color: '#ffe9a8', glow: 1 },
+    // the shelves
+    ...[100, 134, 168].map((z) => ({ x: 20, y: -154, z, w: 262, d: 26, h: 4, color: WOOD, material: 'wood' })),
+  ]);
+
+  const jar = (tea, x = 0, y = 0, z = 0) => [
+    { shape: 'jar', x, y, z, w: 18, d: 18, h: 24, color: TEAS[tea][1], shine: 0.75, grain: 0.05 },
+    { shape: 'cylinder', x, y, z: z + 5, w: 18.5, d: 18.5, h: 10, color: CREAM, print: TEAS[tea][0], grain: 0 },
+    { shape: 'cylinder', x, y, z: z + 23.5, w: 14, d: 14, h: 4, color: PALE, material: 'wood' },
+  ];
+  const HOME = { x: 57, y: -152, z: 138 };                            // where the chosen jar stands: its gap stays empty
+  const jars = group([104, 138, 172].flatMap((z, row) =>
+    Array.from({ length: 10 }, (_, i) => ({ x: -92 + i * 24.8, z, tea: (i * 3 + row) % 4 }))
+      .filter((j) => !(j.z === HOME.z && Math.abs(j.x - HOME.x) < 5))
+      .flatMap((j) => jar(j.tea, j.x, HOME.y, j.z))));
+  const chosen = group(jar(2).map((t) => ({ ...t, payoff: true })));       // marked, so finished.mjs can measure it in the last frame
+  const bag = group([
+    { w: 24, d: 13, h: 36, material: 'paper', color: '#c9966a', print: 'bag', round: 0.8, payoff: true },
+    { z: 36, w: 24.5, d: 5, h: 4, material: 'paper', color: '#b98459', payoff: true },
+  ]);
+  const slat = group([{ w: 318, d: 3, h: 13.4, material: 'metal', color: '#b9b4c4', round: 1.4 }]);
+
+  /* ---------- 4. the stages: when each thing happens ---------- */
+  const stage = Stages({
+    shutter: [-0.06, 0.26],                                          // already moving on the first screen
+    fetch: [0.44, 0.6],                                              // the jar comes to the counter
+    turn: [0.5, 0.66],                                               // and shows its label
+    pack: [0.68, 0.86],                                              // the bag arrives beside it
+  });
+
+  /* ---------- 5. the camera. Rows with the same numbers hold still, so that words can be read ---------- */
+  const camera = Stages.path([
+    { at: 0, x: 0, z: 138, tall: 370, yaw: 9, pitch: 5, shiftX: 0.36, shiftY: 0, phone: { tall: 640, shiftX: 0, shiftY: -0.22 } },
+    { at: 0.1 },
+    { at: 0.32, x: 24, z: 146, tall: 150, yaw: -5, pitch: 4, shiftX: 0.12, phone: { x: 57, tall: 190, shiftY: 0.1 } },
+    { at: 0.46 },
+    { at: 0.62, x: 66, z: 103, tall: 92, yaw: -10, pitch: 9, phone: { x: 68, tall: 125, shiftY: 0.12 } },
+    { at: 0.72 },
+    { at: 0.9, x: 57, z: 105, tall: 68, yaw: 8, pitch: 8, phone: { x: 58, tall: 136, shiftY: 0.14 } },
+    { at: 1 },
+  ]);
+  // the still version shows the finished scene in a frame of another shape, so it needs its own camera
+  // photographed with: node kit/still.mjs "<address>?shot=last" ".moment canvas" <file> --size 806x900
+  const SHOTS = {
+    last: (s) => (s.w > s.h
+      ? { x: 58, z: 112, tall: 120, yaw: 8, pitch: 8 }
+      : { x: 58, z: 110, tall: 95, yaw: 8, pitch: 8 }),
+  };
+  const shot = SHOTS[new URLSearchParams(location.search).get('shot')];
+
+  /* ---------- 6. one frame. Everything follows from p, so scrolling back undoes it ---------- */
+  function frame(p, size) {
+    const up = stage.shutter(p), go = stage.fetch(p), turn = stage.turn(p), pack = stage.pack(p);
+    return {
+      ground: '#f2c9a1',
+      camera: shot ? shot(size) : camera(p, size),
+      show(add) {
+        add(shop);
+        add(jars);
+        for (let i = 0; i < 16; i++) {                                // slats go up behind the board, and are gone there
+          const z = 6 + i * 13 + up * 210;
+          if (z < 206) add(slat, { y: 0, z });
+        }
+        add(chosen, {
+          x: mix(HOME.x, 74, go),
+          y: mix(HOME.y, -34, go),
+          z: mix(HOME.z, 87, go) + Math.sin(go * Math.PI) * 14,       // lifted off the shelf, set down on the counter
+          turn: mix(-140, 0, turn),
+        });
+        if (pack > 0) add(bag, { x: mix(-70, 42, pack), y: -34, z: 87 + Math.sin(pack * Math.PI) * 10, turn: mix(-60, 6, pack) });
+      },
+    };
+  }
+
+  /* ---------- 7. start it ---------- */
+  const section = document.querySelector('.moment');
+  let scene;
+  ScrollScene({
+    section,
+    start: async () => {
+      scene = await FrontScene(section.querySelector('canvas'), { shapes, prints, light: { from: [-0.45, 0.75, 0.5] } });
+    },
+    draw: (p) => scene.draw(frame(shot ? 1 : p, scene.size)),
+    resize: () => scene.resize(),
+    lighter: () => scene.lighter(),
+    // Once passed, the scene closes to its finished screen. That is the still version above: headline, button and
+    // the packed bag. It is what everybody sees who comes back up, so it has to be a good first screen by itself
+  });
+})();
+</script>
+</body>
+</html>

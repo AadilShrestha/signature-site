@@ -1,0 +1,31 @@
+<!-- For pages that use GSAP. The page also needs motion-switch.js in its <head>. Pages with one scene driven by scroll-scene.js don't need this.
+     Get the files first:  node kit/add-library.mjs gsap <site folder>   and, for smooth scrolling,   node kit/add-library.mjs lenis <site folder>
+     When it is ready it sends "motion:ready". Build your scenes on that event, in page order. In calm mode the event never comes. -->
+<style>
+  /* room for g, y and p inside masked headline lines (SplitText linesClass: 'ln') */
+  .ln-mask { padding-bottom: .16em; margin-bottom: -.16em; }
+  html.full.ready [data-rise][data-fade] { opacity: 1; }           /* a headline that rises does not fade as well */
+</style>
+
+<script src="gsap.min.js"></script><script src="ScrollTrigger.min.js"></script><script src="SplitText.min.js"></script>
+<script>
+addEventListener('DOMContentLoaded', () => {
+  if (!document.documentElement.classList.contains('full') || !window.gsap) return;
+  gsap.registerPlugin(ScrollTrigger, SplitText);
+  ScrollTrigger.config({ ignoreMobileResize: true });
+  if (window.Lenis && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    const lenis = new Lenis({ duration: 1.1, anchors: { offset: -72 } });   // offset: your header height
+    lenis.on('scroll', ScrollTrigger.update);
+    gsap.ticker.add((t) => lenis.raf(t * 1000));
+    gsap.ticker.lagSmoothing(0);
+  }
+  document.fonts.ready.then(() => {
+    document.querySelectorAll('[data-rise]').forEach((h) => {
+      const s = SplitText.create(h, { type: 'lines', mask: 'lines', linesClass: 'ln' });
+      gsap.from(s.lines, { yPercent: 110, duration: 1, ease: 'expo.out', stagger: 0.09, scrollTrigger: { trigger: h, start: 'top 88%' } });
+    });
+    document.dispatchEvent(new Event('motion:ready'));
+    ScrollTrigger.refresh();
+  });
+});
+</script>

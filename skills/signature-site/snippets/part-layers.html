@@ -1,0 +1,72 @@
+<!-- Parting layers: two halves of one picture open along their seam and the camera passes through to the scene behind.
+     Use it when the business really opens, cuts, separates or passes through something. Otherwise derive another moment.
+     Halves come from snippets/part_image.py. Needs photographs, and motion-switch.js, scroll-scene.js and motion-gsap.html on the page. -->
+<style>
+  .part { background: #111; }
+  .part__stage { position: relative; height: 100svh; min-height: 34rem; overflow: clip; }
+  html.full .part { height: 380svh; }                          /* stage + about 2.8 screens of travel */
+  html.full .part__stage { position: sticky; top: 0; }
+  .part__scene, .part__fill, .part__half { position: absolute; inset: 0; }
+  .part__scene img, .part__half img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .part__fill { background: var(--part-fill, #234); }          /* what shows in the gap before you pass through */
+  .part__half--a { bottom: auto; height: 50%; } .part__half--a img { object-position: 50% 100%; }
+  .part__half--b { top: auto; height: 50%; }    .part__half--b img { object-position: 50% 0; }
+  .part__text { position: absolute; inset: 0; }
+  @media (max-width: 47.99rem) {                               /* tall screens part left and right */
+    .part__half { height: auto; width: 50%; inset: 0; }
+    .part__half--a { right: auto; bottom: 0; } .part__half--a img { object-position: 100% 50%; }
+    .part__half--b { left: auto; top: 0; }     .part__half--b img { object-position: 0 50%; }
+  }
+</style>
+
+<section class="part">
+  <div class="part__stage">
+    <div class="part__scene"><img src="scene.webp" alt="What the customer ends up with"></div>
+    <div class="part__fill" aria-hidden="true"></div>
+    <picture class="part__half part__half--a" aria-hidden="true"><source media="(max-width: 47.99rem)" srcset="half-a-tall.webp"><img src="half-a.webp" alt=""></picture>
+    <picture class="part__half part__half--b" aria-hidden="true"><source media="(max-width: 47.99rem)" srcset="half-b-tall.webp"><img src="half-b.webp" alt=""></picture>
+    <div class="part__text"><h1>Headline</h1><p>One sentence.</p><a href="#form">Main action</a></div>
+  </div>
+</section>
+
+<script>
+document.addEventListener('motion:ready', () => {
+  const q = gsap.utils.selector('.part'), [scene, fill, a, b, text] = ['.part__scene img', '.part__fill', '.part__half--a', '.part__half--b', '.part__text'].map((s) => q(s)[0]);
+  let tl, once;
+  function finish(visible) {
+    tl.scrollTrigger.disable(false);
+    if (visible) {                                             // somebody is looking: play the last steps, don't skip them
+      gsap.to(tl, { progress: 1, duration: 0.5 });
+      gsap.to(text, { autoAlpha: 1, y: 0, duration: 0.6, delay: 0.2 });
+    } else {
+      tl.progress(1);
+      gsap.set(text, { autoAlpha: 1, y: 0 });
+    }
+  }
+  const build = (axis) => {                                    // 'y' parts up and down, 'x' left and right
+    const away = axis === 'y' ? 'yPercent' : 'xPercent';
+    gsap.set(a, { transformOrigin: axis === 'y' ? '50% 100%' : '100% 50%' });   // swell from the seam
+    gsap.set(b, { transformOrigin: axis === 'y' ? '50% 0%' : '0% 50%' });
+    tl = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: '.part', start: 'top top', end: 'bottom bottom', scrub: 0.7 } })
+      .to(text, { autoAlpha: 0, y: -60, duration: 0.22 }, 0)                       // words leave first
+      .to(a, { scale: 3, [away]: -120, duration: 0.85, ease: 'power2.in' }, 0)     // halves pass the camera
+      .to(b, { scale: 3, [away]: 120, duration: 0.85, ease: 'power2.in' }, 0)
+      .fromTo(scene, { scale: 2.4 }, { scale: 1, duration: 1.2, ease: 'power2.out' }, 0.1)  // you arrive
+      .to(fill, { opacity: 0, duration: 0.6, ease: 'power1.inOut' }, 0.22)
+      .to({}, { duration: 0.2 });                                                  // hold on the result
+    if (once && once.over) finish(false);                      // built again after the window changed: it stays finished
+  };
+  const mm = gsap.matchMedia();
+  mm.add('(min-width: 48rem) and (min-height: 461px)', () => build('y'));
+  mm.add('(max-width: 47.99rem) and (min-height: 461px)', () => build('x'));
+  // Plays once: the finished screen is the scene you arrive in, with the words back on it. Check that they can be read there.
+  // Needs scroll-scene.js on the page, for SceneOnce
+  const part = document.querySelector('.part');
+  once = SceneOnce({
+    section: part, stage: part.firstElementChild, active: () => document.documentElement.classList.contains('full'),
+    finish,
+    closed() { ScrollTrigger.refresh(); },
+    replay() { tl.progress(0); tl.scrollTrigger.enable(); ScrollTrigger.refresh(); },
+  });
+});
+</script>

@@ -1,0 +1,219 @@
+<!doctype html>
+<!-- Drawn scene, working page: an SVG drawing moved by scroll, for a business with no photographs. No library, no 3D.
+     Open it with the kit:  node kit/serve.mjs skills/signature-site/snippets 4810   then  http://127.0.0.1:4810/drawn-scene.html?motion=full
+     The example is a garden designer: the plan is drawn, then it grows. Derive your own scene from the business, then replace the drawing, the words and the look.
+     Calm mode and phones on their side get the finished picture. With scripts blocked, the plan shows without its plants. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="motion-switch.js"></script>
+    <link rel="icon" href="data:," />
+    <title>Drawn scene example</title>
+    <meta name="description" content="A working example of a drawing moved by scroll." />
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      html {
+        font:
+          400 1.0625rem/1.5 system-ui,
+          sans-serif;
+        color: #17324a;
+        background: #f3f5ee;
+      }
+      .moment__stage {
+        position: relative;
+        height: 100svh;
+        min-height: 34rem;
+        overflow: clip;
+        display: grid;
+        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+        align-items: center;
+        gap: 3vw;
+        padding: 1.5rem clamp(1.25rem, 5vw, 5rem);
+      }
+      html.full .moment:not(.is-still) {
+        height: 300svh;
+      }
+      html.full .moment:not(.is-still) .moment__stage {
+        position: sticky;
+        top: 0;
+      }
+      .moment svg {
+        width: 100%;
+        height: 100%;
+        max-height: 80svh;
+        overflow: visible;
+      }
+      h1 {
+        font-size: clamp(2.2rem, 4.2vw, 4rem);
+        line-height: 1.06;
+        letter-spacing: -0.02em;
+      }
+      .words p {
+        margin-block: 1rem 1.5rem;
+        max-width: 26em;
+      }
+      .btn {
+        display: inline-block;
+        padding: 0.85rem 1.3rem;
+        background: #17324a;
+        color: #fff;
+        text-decoration: none;
+      }
+      .btn:focus-visible {
+        outline: 3px solid #17324a;
+        outline-offset: 3px;
+      }
+      .after {
+        padding: 5rem clamp(1.25rem, 5vw, 5rem);
+        min-height: 220vh;
+      }
+      @media (max-width: 44rem) {
+        .moment__stage {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-rows: auto minmax(0, 1fr);
+          padding-top: 1.5rem;
+        }
+      }
+      .line {
+        fill: none;
+        stroke: #17324a;
+        stroke-width: 2.5;
+      }
+      .bed {
+        fill: #cfdcb8;
+      }
+      .path {
+        fill: #e4d9bf;
+      }
+      .plant {
+        transform-box: fill-box;
+        transform-origin: center;
+      }
+      /* a phone on its side: the headline and the button have to fit */
+      @media (max-height: 460px) {
+        .moment__stage {
+          min-height: 21rem;
+        }
+        h1 {
+          font-size: 2rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="moment">
+        <div class="moment__stage">
+          <div class="words">
+            <h1>Headline that says what they get</h1>
+            <p>One sentence about how the drawing becomes the real thing.</p>
+            <a class="btn" href="#after">Main action</a>
+          </div>
+          <svg
+            viewBox="0 0 640 520"
+            role="img"
+            aria-label="A garden plan: three beds of plants around a curving path"
+          >
+            <g data-fill>
+              <path class="bed" d="M30 30H610V150C470 190 330 120 210 200C130 250 90 220 30 240Z" />
+              <path class="bed" d="M30 320C130 300 200 330 230 400C250 450 240 480 230 490H30Z" />
+              <path class="bed" d="M610 250C500 260 420 250 360 330C330 380 350 440 340 490H610Z" />
+              <path
+                class="path"
+                d="M610 150C470 190 330 120 210 200C130 250 90 220 30 240V320C130 300 200 330 230 400C250 450 240 480 230 490H340C350 440 330 380 360 330C420 250 500 260 610 250Z"
+              />
+            </g>
+            <g data-draw>
+              <path class="line" pathLength="1" d="M30 30H610V490H30Z" />
+              <path class="line" pathLength="1" d="M610 150C470 190 330 120 210 200C130 250 90 220 30 240" />
+              <path class="line" pathLength="1" d="M30 320C130 300 200 330 230 400C250 450 240 480 230 490" />
+              <path
+                class="line"
+                pathLength="1"
+                d="M610 250C500 260 420 250 360 330C330 380 350 440 340 490"
+              />
+            </g>
+            <g data-plants></g>
+          </svg>
+        </div>
+      </section>
+      <section class="after" id="after"><h2>The calm page starts here</h2></section>
+    </main>
+    <script src="scroll-scene.js"></script>
+    <script>
+      (() => {
+        const svg = document.querySelector('.moment svg'),
+          clamp = (x) => Math.min(1, Math.max(0, x)),
+          part = (p, a, b) => {
+            const x = clamp((p - a) / (b - a));
+            return x * x * (3 - 2 * x);
+          };
+        // plants: x, y, radius, color. Drawn here to keep the file short; write them into the SVG if they must show without scripts
+        const plants = [
+          [90, 90, 34, '#5d8a4e'],
+          [165, 75, 26, '#c4577a'],
+          [235, 100, 38, '#3f6f45'],
+          [320, 80, 28, '#e0a63a'],
+          [395, 95, 36, '#5d8a4e'],
+          [470, 75, 26, '#8a6fb0'],
+          [545, 100, 38, '#3f6f45'],
+          [120, 165, 26, '#e0a63a'],
+          [70, 190, 24, '#8a6fb0'],
+          [85, 370, 34, '#3f6f45'],
+          [155, 385, 26, '#e0a63a'],
+          [85, 445, 26, '#c4577a'],
+          [165, 445, 34, '#5d8a4e'],
+          [430, 340, 30, '#c4577a'],
+          [505, 310, 34, '#5d8a4e'],
+          [570, 340, 26, '#e0a63a'],
+          [410, 420, 34, '#3f6f45'],
+          [490, 400, 26, '#8a6fb0'],
+          [560, 430, 36, '#5d8a4e'],
+        ];
+        const petals = (r) =>
+          Array.from({ length: 9 }, (_, i) => {
+            const a = (i / 9) * 6.283;
+            return `<circle cx="${(Math.cos(a) * r * 0.62).toFixed(1)}" cy="${(Math.sin(a) * r * 0.62).toFixed(1)}" r="${(r * 0.42).toFixed(1)}"/>`;
+          }).join('');
+        svg.querySelector('[data-plants]').innerHTML = plants
+          .map(
+            ([x, y, r, c]) =>
+              `<g transform="translate(${x} ${y})"><g class="plant" fill="${c}">${petals(r)}<circle r="${r * 0.5}"/><circle r="${r * 0.22}" fill="#f3f5ee" opacity=".55"/></g></g>`,
+          )
+          .join('');
+        const lines = [...svg.querySelectorAll('[data-draw] path')],
+          fill = svg.querySelector('[data-fill]'),
+          grow = [...svg.querySelectorAll('.plant')];
+        const draw = (p) => {
+          lines.forEach((l, i) => {
+            l.style.strokeDasharray = 1;
+            l.style.strokeDashoffset = 1 - part(p, i * 0.05, 0.3 + i * 0.05);
+          }); // the pen draws the plan
+          fill.style.opacity = part(p, 0.35, 0.55); // the ground is laid
+          grow.forEach((g, i) => {
+            const k = part(p, 0.45 + i * 0.018, 0.62 + i * 0.018);
+            g.style.transform = `scale(${k}) rotate(${(1 - k) * -70}deg)`;
+          }); // and it grows
+        };
+        const reset = () => {
+          lines.forEach((l) => l.removeAttribute('style'));
+          fill.removeAttribute('style');
+          grow.forEach((g) => g.removeAttribute('style'));
+        };
+        // never fully empty at the start: the first screen has to stop people before they scroll
+        // it plays once; the finished screen people come back to is the finished drawing with the same words
+        ScrollScene({ section: '.moment', draw: (p) => draw(0.38 + p * 0.62) });
+        addEventListener('resize', () => {
+          if (document.documentElement.classList.contains('calm')) reset();
+        });
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,665 @@
+<!doctype html>
+<!-- Object scene, working page: things lying on a surface, seen from above. For rooms, shelves, products and shop fronts use front-scene.html. Open it with the kit:  node kit/serve.mjs skills/signature-site/snippets 4810
+     then http://127.0.0.1:4810/object-scene.html?motion=full  and  ...?motion=full&example=2  or 3
+     The three examples (a tiler, a potter, a watering can) show how to write shapes and movement. They are not for use on a site:
+     derive your own scene from the business first, then replace everything between the EXAMPLE lines, and the look. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="motion-switch.js"></script>
+    <link rel="icon" href="data:," />
+    <title>Object scene example</title>
+    <meta name="description" content="A working example of a scene drawn in code." />
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      html {
+        font:
+          400 1.0625rem/1.5 system-ui,
+          sans-serif;
+        color: #1d2422;
+        background: #e4e0d3;
+      }
+
+      /* the parts every object scene needs */
+      .moment__stage {
+        position: relative;
+        height: 100svh;
+        min-height: 32rem;
+        overflow: clip;
+      }
+      html.full .moment:not(.is-still) {
+        height: 330svh;
+      } /* the stage plus 2.3 screens of scroll */
+      html.full .moment:not(.is-still) .moment__stage {
+        position: sticky;
+        top: 0;
+      }
+      .moment canvas,
+      .moment__still {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .moment canvas {
+        display: none;
+      }
+      html.full .moment:not(.is-still) canvas {
+        display: block;
+      } /* under its still picture: taking that away costs nothing, fading a canvas in stutters */
+      .moment.is-live .moment__still {
+        visibility: hidden;
+      }
+      /* the still version: the picture beside the words on a wide screen, below them on an upright or short one. Never behind them */
+      .moment__still--last {
+        left: 46%;
+        width: 54%;
+      }
+      @media (max-width: 44rem), (max-aspect-ratio: 1/1) {
+        .moment__still--last {
+          left: 0;
+          width: 100%;
+          top: 46%;
+          height: 54%;
+        }
+      }
+      .moment__still--first {
+        display: none;
+      } /* full motion: the first frame, until the canvas takes over */
+      html.full .moment:not(.is-still) .moment__still--first {
+        display: block;
+      }
+      html.full .moment:not(.is-still) .moment__still--last {
+        display: none;
+      } /* otherwise the finished scene */
+      .moment__words {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      .moment__words a,
+      .moment__words button {
+        pointer-events: auto;
+      } /* this layer covers the scene, so it must not catch presses */
+      .is-live [data-from] {
+        opacity: 0;
+        visibility: hidden;
+        transition:
+          opacity 300ms,
+          visibility 300ms;
+        will-change: opacity;
+      }
+      .is-live [data-from].on {
+        opacity: 1;
+        visibility: visible;
+      }
+
+      /* the look of this example */
+      .words {
+        position: absolute;
+        left: clamp(1.25rem, 5vw, 5rem);
+        top: 50%;
+        translate: 0 -50%;
+        width: min(27rem, 38vw);
+      }
+      h1 {
+        font-size: clamp(2.2rem, 4.4vw, 4.2rem);
+        line-height: 1.05;
+        letter-spacing: -0.02em;
+      }
+      .words p {
+        margin-block: 1rem 1.5rem;
+        max-width: 25em;
+      }
+      .btn {
+        display: inline-block;
+        padding: 0.85rem 1.3rem;
+        background: #14463f;
+        color: #fff;
+        text-decoration: none;
+      }
+      .btn:focus-visible {
+        outline: 3px solid #14463f;
+        outline-offset: 3px;
+      }
+      .note {
+        position: absolute;
+        left: clamp(1.25rem, 5vw, 5rem);
+        bottom: 2rem;
+        font-weight: 600;
+        display: none;
+        padding: 0.5rem 0.8rem;
+        background: #e4e0d3;
+      }
+      .is-live .note {
+        display: block;
+      } /* captions belong to the moving scene */
+      .after {
+        padding: 5rem clamp(1.25rem, 5vw, 5rem);
+        min-height: 220vh;
+      }
+      @media (max-width: 44rem), (max-aspect-ratio: 1/1) {
+        .words {
+          top: 1.5rem;
+          translate: none;
+          width: auto;
+          right: 1.25rem;
+        }
+      }
+      /* a phone on its side: the headline and the button have to fit */
+      @media (max-height: 460px) {
+        .moment__stage {
+          min-height: 21rem;
+        }
+        h1 {
+          font-size: 2rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="moment">
+        <div class="moment__stage">
+          <canvas aria-hidden="true"></canvas>
+          <!-- Made with kit/still.mjs, one pair wide and one pair tall. The words beside the scene say what it shows, so alt stays empty; if they don't, describe it here. -->
+          <picture
+            ><source media="(max-width: 44rem), (max-aspect-ratio: 1/1)" srcset="stills/first-phone.webp" />
+            <img
+              class="moment__still moment__still--first"
+              src="stills/first.webp"
+              width="1800"
+              height="1125"
+              alt=""
+              loading="lazy"
+          /></picture>
+          <picture
+            ><source media="(max-width: 44rem), (max-aspect-ratio: 1/1)" srcset="stills/last-phone.webp" />
+            <img
+              class="moment__still moment__still--last"
+              src="stills/last.webp"
+              width="972"
+              height="1125"
+              alt=""
+              loading="lazy"
+          /></picture>
+          <div class="moment__words">
+            <div class="words">
+              <h1>Headline that says what they get</h1>
+              <p>One sentence. The words sit in clear space, so nothing crosses them.</p>
+              <a class="btn" href="#after">Main action</a>
+            </div>
+            <p class="note" data-from="0" data-to="0.3">A short line while it starts</p>
+            <p class="note" data-from="0.4" data-to="0.75">Another while it works</p>
+            <p class="note" data-from="0.85">And what it became</p>
+          </div>
+        </div>
+      </section>
+      <section class="after" id="after"><h2>The calm page starts here</h2></section>
+    </main>
+    <script src="object-scene.js"></script>
+    <script src="scroll-scene.js"></script>
+    <script>
+      (() => {
+        const { cut, turned, box, regular, ramp, spread, mix, step } = ObjectScene,
+          section = document.querySelector('.moment'),
+          canvas = section.querySelector('canvas');
+        const which = new URLSearchParams(location.search).get('example');
+
+        // Upright and short screens: the scene lives in whatever room the words leave, so it is measured, not guessed.
+        // Gives the middle and the size of the free part of the picture, in scene units
+        // ?shot=last photographs the finished scene for the still version, which has no words over it: the whole frame is free
+        //   node kit/still.mjs "<address>?shot=last" ".moment canvas" <file> --size 778x900      (phones: --size 390x480 --scale 2; under 460 high counts as a phone on its side)
+        const hero = document.querySelector('.words'),
+          shot = new URLSearchParams(location.search).get('shot') === 'last';
+        const room = (size) => {
+          if (shot) return { x: 0, y: 0, w: size.w, h: size.h, tall: true };
+          if (size.w > size.h) return { x: size.w * 0.235, y: 0, w: size.w * 0.56, h: size.h, tall: false };
+          const words = size.box(hero),
+            top = words.y + words.h / 2 + 24,
+            bottom = size.h / 2;
+          return { x: 0, y: (top + bottom) / 2, w: size.w, h: bottom - top, tall: true };
+        };
+
+        /* ---------- EXAMPLE 1: loose tiles find their places in a floor ---------- */
+        const tiles = {
+          unit: (size) => {
+            const r = room(size);
+            return r.tall ? Math.min(r.w / 5, r.h / 3.6) : size.w / 13;
+          },
+          // what they lie on. It gives the shadows something to fall on, and fades into the page color
+          surface: {
+            material: 'stone',
+            color: '#c3bba8',
+            center: (size) => (shot ? [0, 0] : size.w > size.h ? [0.42, 0] : [0, 0.4]),
+          },
+          shapes: {
+            eight: cut(regular(8, 0.5), { thick: 0.13, bevel: 0.022 }),
+            dot: cut(box(0.37, 0.37, 0.015), { thick: 0.13, bevel: 0.02 }),
+          },
+          objects(size, random) {
+            const u = this.now,
+              r = room(size),
+              gap = u * 0.955,
+              cols = r.tall ? Math.ceil(r.w / gap) + 1 : 8,
+              rows = r.tall ? Math.floor(r.h / gap) : 9,
+              list = [];
+            for (let j = 0; j < rows; j++)
+              for (let i = 0; i < cols; i++) {
+                const x = r.x + (i - (cols - 1) / 2) * gap,
+                  y = r.y + (j - (rows - 1) / 2) * gap;
+                list.push({
+                  shape: 'eight',
+                  x,
+                  y,
+                  tone: ['#f1ece0', '#e9e2d2', '#dfd6c3'][Math.floor(random() * 3)],
+                });
+                if (i < cols - 1 && j < rows - 1)
+                  list.push({
+                    shape: 'dot',
+                    x: x + gap / 2,
+                    y: y + gap / 2,
+                    tone: random() < 0.75 ? '#1d5a50' : '#c06a3c',
+                  });
+              }
+            // where they start: spread at random, then pushed apart so that none lies inside another
+            const wide = cols * gap * 0.5,
+              deep = rows * gap * 0.55;
+            const loose = spread(
+              list.map(() => [r.x + (random() - 0.5) * wide * 2, r.y + (random() - 0.5) * deep * 2]),
+              u * 0.74,
+              40,
+              (q) => {
+                q[0] = Math.max(r.x - wide, q[0]);
+                if (r.tall) q[1] = Math.max(r.y - r.h * 0.46, q[1]);
+              },
+            );
+            list.forEach((o, i) => {
+              o.from = loose[i];
+              o.turn = (random() - 0.5) * 300;
+              o.lean = (random() - 0.5) * 26;
+              o.lift = random() * 0.26;
+              o.wear = random() * 0.6;
+              o.wait = 0.08 + 0.42 * ((o.y - r.y) / (rows * gap) + 0.5) + random() * 0.12; // row after row, never all at once
+            });
+            return list;
+          },
+          pose(o, p, out) {
+            const t = step(o.wait, o.wait + 0.26, p),
+              up = Math.sin(t * Math.PI);
+            out.size = this.now;
+            out.x = mix(o.from[0], o.x, t);
+            out.y = mix(o.from[1], o.y, t);
+            out.z = out.size * (0.066 + mix(o.lift, 0, t) + up * 0.9); // resting height, plus a hop
+            out.turn = mix(o.turn, 0, t);
+            out.tip = o.lean * (1 - t);
+            out.roll = -o.lean * 0.7 * (1 - t) + up * 25;
+            out.material = 'clay';
+            out.shine = 0.55;
+            out.grain = 0.5;
+            out.color = o.tone;
+            out.edge = '#b98d6a';
+            out.wear = o.wear; // glazed clay: raw on the cut side
+          },
+          camera: (p) => ({ tilt: mix(38, 0, step(0.05, 0.9, p)) }),
+        };
+
+        /* ---------- EXAMPLE 2: flat clay rises into bowls and is glazed ---------- */
+        const wall = [
+            [0, 0],
+            [0.2, 0],
+            [0.22, 0.03],
+            [0.34, 0.12],
+            [0.44, 0.27],
+            [0.5, 0.46],
+            [0.475, 0.47],
+            [0.41, 0.29],
+            [0.31, 0.15],
+            [0.18, 0.07],
+            [0, 0.06],
+          ],
+          raw = '#a9775a';
+        const bowls = {
+          unit: (size) => {
+            const r = room(size);
+            return r.tall ? Math.min(r.w / 3.1, r.h / 2.4) : size.w / 6;
+          },
+          surface: {
+            material: 'wood',
+            color: '#c9a677',
+            planks: 190,
+            center: (size) => (shot ? [0, 0] : size.w > size.h ? [0.45, 0] : [0, 0.4]),
+          },
+          light: { from: [-0.6, -0.45, 0.6] },
+          shapes: { bowl: turned(wall, { sides: 72 }) },
+          objects: (size) => {
+            const r = room(size);
+            return [
+              [-0.33, -0.27, 0.95, '#dfe5dc'],
+              [0.02, -0.33, 0.8, '#3f6f78'],
+              [0.36, -0.22, 1.05, '#e7dcc0'],
+              [-0.16, 0.22, 1.1, '#2f4a57'],
+              [0.25, 0.28, 0.9, '#c98f3d'],
+            ].map(([x, y, s, glaze], i) => ({
+              shape: 'bowl',
+              x: r.x + x * r.w * 0.95,
+              y: r.y + y * r.h * (r.tall ? 0.95 : 1.35),
+              s,
+              i,
+              color: ramp([
+                [0, raw],
+                [0.5, '#c99c7c'],
+                [0.72, glaze],
+                [1, glaze],
+              ]),
+            }));
+          },
+          pose(o, p, out) {
+            const q = Math.min(1, Math.max(0, p * 1.25 - o.i * 0.05)),
+              rise = step(0.05, 0.5, q),
+              glazed = step(0.6, 0.8, q);
+            out.x = o.x;
+            out.y = o.y;
+            out.z = 0;
+            out.size = this.now * o.s * mix(1.05, 1, rise);
+            out.tall = mix(0.14, 1, rise);
+            out.wide = out.deep = mix(0.62, 1, rise);
+            out.turn = q * 720;
+            out.color = o.color(q);
+            out.material = 'clay';
+            out.shine = mix(0.15, 0.9, glazed);
+            out.grain = mix(0.8, 0.15, glazed);
+          },
+          camera: () => ({ tilt: 52 }),
+        };
+        /* ---------- EXAMPLE 3: one recognizable thing out of simple parts, and you can look into it ---------- */
+        // Drawn in centimetres in the can's own frame: x toward the spout, z up. group() puts the whole can on the bench
+        const oval = (wide, deep, n = 56) =>
+          Array.from({ length: n }, (_, i) => [
+            (Math.cos((i / n) * 6.2832) * wide) / 2,
+            (Math.sin((i / n) * 6.2832) * deep) / 2,
+          ]);
+        const enamel = { material: 'paint', color: '#efb52e', edge: '#cfd6d2', shine: 0.55, wear: 0.35 };
+        const can = {
+          unit: (size) => {
+            const r = room(size);
+            return r.tall ? Math.min(r.w / 2.5, r.h / 2) : Math.min(size.w / 4.7, size.h / 2.9);
+          }, // the body's width
+          surface: {
+            material: 'wood',
+            color: '#6f97a8',
+            planks: 210,
+            center: (size) => (shot ? [0, 0] : size.w > size.h ? [0.42, 0] : [0, 0.4]),
+          },
+          light: { from: [-0.6, -0.4, 0.62], strength: 1.05 },
+          lens: 5,
+          prints: {
+            holes: {
+              w: 10,
+              h: 10,
+              draw(c, w) {
+                c.fillStyle = '#23292b';
+                for (const [n, r] of [
+                  [1, 0],
+                  [6, 0.17],
+                  [12, 0.33],
+                ])
+                  for (let i = 0; i < n; i++) {
+                    c.beginPath();
+                    c.arc(
+                      w / 2 + Math.cos((i / n) * 6.283) * r * w,
+                      w / 2 + Math.sin((i / n) * 6.283) * r * w,
+                      w * 0.032,
+                      0,
+                      7,
+                    );
+                    c.fill();
+                  }
+              },
+            },
+            seeds: {
+              w: 9,
+              h: 13,
+              draw(c, w, h) {
+                c.fillStyle = '#f4ead2';
+                c.fillRect(0, 0, w, h);
+                c.fillStyle = '#d8462f';
+                for (const [x, y, r] of [
+                  [330, 760, 170],
+                  [640, 820, 200],
+                  [500, 1080, 190],
+                ]) {
+                  c.beginPath();
+                  c.arc(x, y, r, 0, 7);
+                  c.fill();
+                }
+                c.fillStyle = '#2c4a34';
+                c.font = '700 150px system-ui';
+                c.textAlign = 'center';
+                c.fillText('TOMATO', w / 2, 250);
+                c.font = '500 78px system-ui';
+                c.fillText('sow in March', w / 2, 370);
+              },
+            },
+          },
+          shapes: {
+            // up the outside, over the rim, down the inside: that is what makes it hollow
+            body: ObjectScene.loft([
+              [0, oval(23, 15.4)],
+              [0.8, oval(24, 16.4)],
+              [19, oval(22, 15)],
+              [20.2, oval(22.9, 15.9)],
+              [21, oval(22.3, 15.3)],
+              [20.2, oval(21.5, 14.5)],
+              [1.4, oval(22.6, 15)],
+            ]),
+            hoop: ObjectScene.tube(
+              [...oval(23.5, 15.9), ...oval(23.5, 15.9).slice(0, 2)].map(([x, y]) => [x, y, 0]),
+              0.42,
+            ),
+            water: cut(oval(1, 0.68), { thick: 0.02, bevel: 0.002 }),
+            spout: ObjectScene.tube(
+              ObjectScene.smooth(
+                [
+                  [10, 0, 4],
+                  [16, 0, 7],
+                  [22, 0, 14.5],
+                  [27.5, 0, 22.5],
+                ],
+                false,
+              ),
+              (t) => mix(2.6, 1.25, t),
+            ),
+            rose: turned([
+              [0, 0],
+              [1.2, 0],
+              [1.4, 1.2],
+              [4, 4.6],
+              [4.2, 5.2],
+              [3.9, 5.5],
+            ]),
+            face: cut(oval(7.9, 7.9), { thick: 0.3, bevel: 0.1 }),
+            grip: ObjectScene.tube(
+              ObjectScene.smooth(
+                [
+                  [-10.6, 0, 6],
+                  [-16.5, 0, 9],
+                  [-19, 0, 16],
+                  [-16, 0, 23],
+                  [-9, 0, 26.5],
+                  [0, 0, 27.5],
+                  [6, 0, 25.5],
+                  [9.8, 0, 20.6],
+                ],
+                false,
+              ),
+              0.85,
+              { flat: 1.5 },
+            ),
+            brace: ObjectScene.tube(
+              [
+                [9, 0, 18.5],
+                [23.2, 0, 16.3],
+              ],
+              0.45,
+            ),
+            pot: turned(
+              [
+                [0, 0],
+                [0.33, 0],
+                [0.42, 0.62],
+                [0.5, 0.63],
+                [0.5, 0.86],
+                [0.44, 0.86],
+                [0.41, 0.66],
+                [0.4, 0.6],
+                [0, 0.6],
+              ],
+              { sides: 56 },
+            ),
+            packet: cut(box(1, 1.44, 0.02), { thick: 0.02, bevel: 0.006 }),
+            stick: cut(
+              [
+                [-0.5, -0.05],
+                [0.42, -0.05],
+                [0.5, 0],
+                [0.42, 0.05],
+                [-0.5, 0.05],
+              ],
+              { thick: 0.02, bevel: 0.004 },
+            ),
+            seed: turned(
+              [
+                [0, 0],
+                [0.4, 0.2],
+                [0.5, 0.5],
+                [0.3, 0.85],
+                [0, 1],
+              ],
+              { sides: 10 },
+            ),
+          },
+          objects(size, random) {
+            const u = this.now,
+              r = room(size),
+              part = (shape, place, from, wait) => ({
+                shape,
+                part: { ...enamel, ...place },
+                from,
+                wait,
+                subject: true,
+                payoff: true,
+              });
+            const list = [
+              part('body', {}, [0, 0, 0], 0),
+              part('hoop', { z: 1.1 }, [0, 0, 0], 0),
+              part('hoop', { z: 13, size: 0.955 }, [0, 0, 0], 0),
+              part('water', { z: 14.5, size: 21.3, material: 'glass', color: '#27505a' }, [0, 0, -12], 0.62),
+              part('spout', {}, [26, 6, 0], 0.08),
+              part('brace', {}, [22, 16, 0], 0.2),
+              part('rose', { x: 27, z: 21.8, roll: 35 }, [30, 22, 0], 0.3),
+              part('face', { x: 30.15, z: 26.3, roll: 35, print: 'holes' }, [30, 22, 0], 0.3),
+              part('grip', {}, [-3, 0, 13], 0.16),
+            ];
+            const at = (x, y, o) => list.push({ x: r.x + x * u, y: r.y + y * u, ...o });
+            at(-0.62, -0.72, { shape: 'pot', s: 0.72, color: '#b9603c' });
+            at(-1.02, -0.2, { shape: 'pot', s: 0.6, color: '#c46d45' });
+            at(0.36, -0.98, { shape: 'pot', s: 0.8, color: '#ad5634' });
+            at(-0.78, 0.66, {
+              shape: 'packet',
+              s: 0.4,
+              turn: -14,
+              print: 'seeds',
+              color: '#f4ead2',
+              material: 'paper',
+            });
+            at(0.72, 0.72, { shape: 'stick', s: 0.62, turn: 24, color: '#d9b98a', material: 'wood' });
+            at(0.6, 0.86, { shape: 'stick', s: 0.62, turn: 11, color: '#cfa974', material: 'wood' });
+            for (let i = 0; i < 26; i++)
+              at(-0.5 + random() * 0.5, 0.55 + random() * 0.42, {
+                shape: 'seed',
+                s: 0.028 + random() * 0.012,
+                turn: random() * 360,
+                roll: 80,
+                color: ['#e6cf9c', '#d8bd85', '#efe0b8'][i % 3],
+                material: 'card',
+              });
+            return list;
+          },
+          pose(o, p, out, size) {
+            const r = room(size),
+              u = this.now;
+            if (o.part) {
+              // the can: every part has its place, and comes to it
+              const t = step(o.wait, o.wait + 0.3, p),
+                off = 1 - t,
+                q = o.part,
+                lift = Math.sin(t * Math.PI) * 7;
+              ObjectScene.group(
+                out,
+                { x: r.x - 0.24 * u, y: r.y + 0.06 * u, size: u / 24, turn: mix(-8, 24, step(0, 1, p)) },
+                {
+                  ...q,
+                  x: (q.x || 0) + o.from[0] * off,
+                  y: o.from[1] * off,
+                  z: (q.z || 0) + o.from[2] * off + lift * (o.from[0] ? 1 : 0),
+                },
+              );
+              if (o.shape === 'water' && t === 0) out.size = 0;
+              return;
+            }
+            Object.assign(out, {
+              x: o.x,
+              y: o.y,
+              z: o.roll ? o.s * u * 0.4 : 0.01 * u * (o.shape === 'pot' ? 0 : 1),
+              size: o.s * u,
+              turn: o.turn || 0,
+              roll: o.roll || 0,
+              color: o.color,
+              material: o.material || 'clay',
+              wear: 0.3,
+              print: o.print || null,
+            });
+          },
+          camera: (p) => ({ tilt: mix(58, 38, step(0.2, 1, p)) }),
+        };
+        /* ---------- end of the EXAMPLES ---------- */
+
+        const scene = { 2: bowls, 3: can }[which] || tiles;
+        let view;
+        if (scene === can)
+          document.querySelectorAll('.moment picture > *').forEach((e) => {
+            for (const k of ['src', 'srcset'])
+              if (e.hasAttribute(k)) e.setAttribute(k, e.getAttribute(k).replace('stills/', 'stills/can-'));
+          });
+        if (scene === bowls) document.querySelectorAll('.moment picture').forEach((e) => e.remove()); // no stills were made for this one, so it keeps its drawing
+        ScrollScene({
+          section,
+          finish: scene === bowls ? 1 : 'still',
+          start: async () => {
+            view = await ObjectScene(canvas, {
+              ground: '#e4e0d3',
+              ...scene,
+              objects: (size, random) => {
+                scene.now = scene.unit(size);
+                return scene.objects(size, random);
+              },
+              pose: (...a) => scene.pose(...a),
+            });
+          },
+          draw: (p, seconds) => view.draw(shot ? 1 : p, seconds),
+          resize: () => view.resize(),
+          lighter: () => view.lighter(), // it plays once; the finished screen people come back to is the still version
+        });
+      })();
+    </script>
+  </body>
+</html>
