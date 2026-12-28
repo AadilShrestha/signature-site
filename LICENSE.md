@@ -1,6 +1,6 @@
 # What you may do with this
 
-These terms cover everything here that we made: the skill, the workflow, the briefs, the tools and the texts. "You" is a person the owner has given access to.
+These terms cover everything here that we made: the skill, the workflow, the briefs, the tools and the texts. "You" is anyone who uses it.
 
 **You may**
 
@@ -10,7 +10,9 @@ These terms cover everything here that we made: the skill, the workflow, the bri
 
 **You may not**
 
-- share, publish, resell or give away this repository or its contents, changed or not. Code inside the websites you make doesn't count
+- resell it, or publish it or its contents as your own, changed or not. Code inside the websites you make doesn't count
+
+Want to share it? Send people the link to this repository.
 
 **Other people's software and fonts** keep their own terms, whatever this page says. See `THIRD-PARTY.md`.
 

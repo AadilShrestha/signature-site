@@ -2,7 +2,7 @@
 
 A skill, a workflow and a set of checking tools for building animated marketing sites for small businesses: one scroll scene that only fits that business, and a calm page around it that sells.
 
-Private. Shared with people the owner invites: see `LICENSE.md`.
+Free to use for your own sites and your clients'. Not to resell or republish: see `LICENSE.md`.
 
 ## What you need
 
@@ -14,7 +14,7 @@ Private. Shared with people the owner invites: see `LICENSE.md`.
 ## Set up, once
 
 ```
-git clone <this repo's address> signature-site
+git clone https://github.com/AadilShrestha/signature-site.git
 cd signature-site/kit
 npm install
 cd ..
